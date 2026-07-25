@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Star vs Paparazzi</title>
+<link rel="stylesheet" href="style.css">
+<script async src="https://unpkg.com/es-module-shims@1.10.0/dist/es-module-shims.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+  }
+}
+</script>
+</head>
+<body>
+
+<!-- ===================== ECRAN MENU ===================== -->
+<div id="screen-menu" class="screen">
+  <div class="panel">
+    <h1>⭐ Star <span>vs</span> 📸 Paparazzi</h1>
+    <p class="subtitle">Jeu coop 3D asymetrique</p>
+    <input id="input-name" type="text" placeholder="Ton pseudo" maxlength="16">
+    <button id="btn-create-room" class="btn btn-primary">Creer une salle</button>
+    <div class="join-row">
+      <input id="input-code" type="text" placeholder="CODE" maxlength="5">
+      <button id="btn-join-room" class="btn">Rejoindre</button>
+    </div>
+    <p id="menu-error" class="error"></p>
+    <button id="btn-toggle-mobile" class="btn btn-ghost">📱 Forcer les commandes tactiles : OFF</button>
+    <button id="btn-open-keybinds" class="btn btn-ghost">⌨️ Configurer les touches</button>
+  </div>
+</div>
+
+<!-- ===================== MODAL TOUCHES ===================== -->
+<div id="keybinds-modal" class="settings-panel hidden">
+  <h2>Touches (PC)</h2>
+  <div id="keybinds-list" class="keybinds-list"></div>
+  <button id="btn-close-keybinds" class="btn btn-primary">Fermer</button>
+</div>
+
+<!-- ===================== ECRAN LOBBY ===================== -->
+<div id="screen-lobby" class="screen hidden">
+  <div class="lobby-top">
+    <div>Salle : <b id="lobby-code">-----</b>
+      <button id="btn-copy-code" class="btn btn-small btn-copy" title="Copier le code de la salle">📋 Copier</button>
+    </div>
+  </div>
+
+  <div class="lobby-columns">
+    <div class="lobby-col">
+      <h3>Qui sera la Star ?</h3>
+      <ul id="star-picker" class="star-picker"></ul>
+    </div>
+    <div class="lobby-col">
+      <h3>Joueurs connectes</h3>
+      <ul id="lobby-players" class="lobby-players"></ul>
+      <button id="btn-settings" class="btn btn-small">⚙️ Parametres</button>
+    </div>
+  </div>
+
+  <button id="btn-start-game" class="btn btn-primary">Lancer la partie</button>
+
+  <div id="lobby-draw" class="lobby-draw hidden">
+    <div class="lobby-draw-name" id="lobby-draw-name">?</div>
+    <p>Tirage au sort...</p>
+  </div>
+
+  <div id="settings-panel" class="settings-panel hidden">
+    <h2>Parametres</h2>
+    <label>Duree de partie (s) <input id="set-duration" type="number" min="60" max="600"></label>
+    <label>Vitesse <input id="set-speed" type="number" min="3" max="12" step="0.5"></label>
+    <label>Nombre de PNG <input id="set-npc" type="number" min="6" max="150"></label>
+    <label>Deguisement Star (s) <input id="set-disguise" type="number" min="3" max="30"></label>
+    <label>Recharge camera (s) <input id="set-cooldown" type="number" min="3" max="30"></label>
+    <label>Blocage de zone (s) <input id="set-zonelock" type="number" min="5" max="60"></label>
+    <label>Questions Star (nb) <input id="set-interrogate" type="number" min="0" max="10"></label>
+    <label>Freeze Star - duree (s) <input id="set-freeze-duration" type="number" min="3" max="30"></label>
+    <label>Freeze Star - utilisations <input id="set-freeze-count" type="number" min="0" max="5"></label>
+    <label>Fumigenes Paparazzi (nb) <input id="set-smoke" type="number" min="0" max="10"></label>
+    <label>Map
+      <select id="set-map">
+        <option value="random">Aleatoire</option>
+        <option value="theatre">Le theatre</option>
+        <option value="backrooms">Les Backrooms</option>
+        <option value="fnaf">L'atrium (FNAF)</option>
+      </select>
+    </label>
+    <button id="btn-close-settings" class="btn btn-primary">Fermer</button>
+  </div>
+</div>
+
+<!-- ===================== ECRAN JEU ===================== -->
+<div id="screen-game" class="screen hidden">
+  <canvas id="game-canvas"></canvas>
+
+  <div id="role-reveal" class="role-reveal hidden">
+    <div id="role-reveal-icon" class="role-reveal-icon">⭐</div>
+    <div id="role-reveal-text" class="role-reveal-text">Tu es la STAR</div>
+  </div>
+
+  <div id="hud-top" class="hidden">
+    <div id="hud-timer">03:00</div>
+    <div id="hud-role"></div>
+    <div id="hud-score"></div>
+  </div>
+
+  <div id="crosshair" class="hidden">+</div>
+  <div id="viewfinder" class="hidden">
+    <button id="btn-take-photo" class="btn btn-primary btn-shoot">📸 Prendre la photo</button>
+  </div>
+
+  <div id="photo-alert" class="hidden">
+    <div class="photo-card">
+      <div class="photo-card-title">📸 Une photo de toi a ete prise !</div>
+      <img id="photo-card-img" src="" alt="photo">
+    </div>
+  </div>
+
+  <div id="zone-warning" class="hidden">La foule est tres dense ici, tu avances plus lentement...</div>
+
+  <div id="freeze-overlay" class="hidden">❄️ TOUT LE MONDE EST FIGE !</div>
+  <div id="interrogate-toast" class="hidden"></div>
+  <div id="smoke-overlay"></div>
+
+  <div id="controls-star" class="action-buttons hidden">
+    <button id="btn-run" class="action-btn">🏃 Courir</button>
+    <button id="btn-sniper" class="action-btn">🎯 Sniper</button>
+    <button id="btn-disguise" class="action-btn">🎭 Deguisement</button>
+    <button id="btn-interrogate" class="action-btn">❓ Interroger <span id="interrogate-count">(3)</span></button>
+    <button id="btn-freeze" class="action-btn">🧊 Freeze <span id="freeze-count">(1)</span></button>
+  </div>
+
+  <div id="controls-paparazzi" class="action-buttons hidden">
+    <button id="btn-camera" class="action-btn">📷 Camera</button>
+    <button id="btn-sprint" class="action-btn">💨 Sprint</button>
+    <button id="btn-smoke" class="action-btn">💣 Fumigene <span id="smoke-count">(2)</span></button>
+  </div>
+
+  <div id="mobile-controls" class="hidden">
+    <div id="joystick-move" class="joystick"><div class="joystick-knob"></div></div>
+    <div id="joystick-look" class="joystick joystick-look"></div>
+  </div>
+</div>
+
+<!-- ===================== ECRAN FIN ===================== -->
+<div id="screen-end" class="screen hidden">
+  <div class="panel">
+    <h1 id="end-title">Partie terminee</h1>
+    <div id="end-stats"></div>
+    <button id="btn-back-lobby" class="btn btn-primary">Retour au lobby</button>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
